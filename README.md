@@ -26,29 +26,41 @@ Open http://localhost:5173
 
 ## Features
 
-- Room & cabin status (green = ready, red = occupied, orange = preparing)
-- Admit patients with: name, MR number, contact number, date & time
-- Discharge with: procedure selection (SVD/LSCS/DNC/HTX/STITCHING), date & time
-- 10-item room readiness checklist after every discharge
-- Patient history with full detail view, searchable by name, MR#, or contact
-- Analytics dashboard with charts (Admin only)
-- Mobile-friendly with slide-out sidebar
+- Bed board for the whole hospital, by floor: free (white), occupied (solid blue) and cleaning (striped)
+- Admit with name, MR number, contact, date and time. A procedure is required
+- Move a patient to any free room without re-admitting them (admission date and procedure carry over; the old room goes to cleaning)
+- Discharge with date and time; the procedure can be corrected at discharge
+- 10-item cleaning checklist after every discharge or move; cleaning time is recorded
+- Patient records: search by name, MR number or phone, filter by room or procedure, download as CSV
+- Analytics (admin): admissions by month, bed occupancy per room, average stay, procedures, length of stay,
+  arrival times by day and hour, demand by room type, 30-day readmissions, room changes, cleaning time, printable report
+- Works on phones: bottom tab bar, room details open as a bottom sheet
+
+## Procedures
+
+| Where          | Procedures                                          |
+|----------------|-----------------------------------------------------|
+| Rooms, cabins  | SVD, LSCS, DNC, HTX                                 |
+| Emergency beds | Laparotomy, T.O.P, McDonald stitch, Cervical stitch |
+
+Edit `ROOM_PROCEDURES` and `ER_PROCEDURES` in `src/data.js` to change them.
 
 ## Rooms
 
-| Room | Type     | Floor |
-|------|----------|-------|
-| 201  | VIP      | 2     |
-| 202  | VIP      | 2     |
-| 203  | Standard | 2     |
-| 204  | Standard | 2     |
-| 205  | Standard | 2     |
-| 206  | Semi-VIP | 2     |
-| 207  | Standard | 2     |
-| C1   | Cabin    | 1     |
-| C2   | Cabin    | 1     |
-| C3   | Cabin    | 1     |
-| C4   | Cabin    | 1     |
+| Room       | Type      | Floor  |
+|------------|-----------|--------|
+| ER bed 1   | Emergency | Ground |
+| ER bed 2   | Emergency | Ground |
+| 101        | Standard  | Ground |
+| C1 to C4   | Cabin     | Ground |
+| 201, 202   | VIP       | First  |
+| 203 to 205 | Standard  | First  |
+| 206        | Semi-VIP  | First  |
+| 207        | Standard  | First  |
+
+The room list lives in `ROOM_LAYOUT` in `src/data.js`. When the app loads, it creates any room
+that is missing in Firestore and updates each room's name, type, floor and ward to match.
+Patient data is never overwritten.
 
 ## Cloud Storage + Deployment
 

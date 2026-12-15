@@ -1,126 +1,133 @@
-import { STATUS_CONFIG } from '../data';
+import BedBoard from './BedBoard';
+import { stayDay } from './RoomCard';
+import { CHECKLIST_ITEMS, displayName, formatShortDate, shortName } from '../data';
 import styles from './Dashboard.module.css';
 
-export default function Dashboard({ rooms, user, onNavigate }) {
+export default function Dashboard({ rooms, user, onNavigate, onOpenRoom }) {
   const occupied = rooms.filter(r => r.status === 'occupied');
   const vacant = rooms.filter(r => r.status === 'vacant');
   const prep = rooms.filter(r => r.status === 'prep');
-  const occupancyRate = Math.round((occupied.length / rooms.length) * 100);
+  const erFree = rooms.filter(r => r.ward === 'Emergency' && r.status === 'vacant').length;
+  const erTotal = rooms.filter(r => r.ward === 'Emergency').length;
 
-  const privateRooms = rooms.filter(r => r.ward === 'Private');
-  const cabins = rooms.filter(r => r.ward === 'Ward');
+  const inHospital = [...occupied].sort((a, b) => (stayDay(b) || 0) - (stayDay(a) || 0));
 
-  const recentActivity = rooms
-    .flatMap(r => r.history.map(h => ({ ...h, roomId: r.id, type: r.type })))
-    .sort((a, b) => b.from.localeCompare(a.from))
+  const recent = rooms
+    .flatMap(r => (r.history || []).map(h => ({ ...h, room: r })))
+    .filter(h => h.to)
+    .sort((a, b) => (b.to + (b.dischargeTime || '')).localeCompare(a.to + (a.dischargeTime || '')))
     .slice(0, 5);
 
+  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>
+    <div className="page">
+      <div className="page-head">
         <div>
-          <h1 className={styles.title}>Dashboard</h1>
-          <p className={styles.subtitle}>
-            {new Date().toLocaleDateString('en-PK', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-          </p>
+          <h1 className="page-title">Today</h1>
+          <p className="page-sub">{today}</p>
         </div>
-        {user.role === 'reception' && (
-          <div className={styles.readOnlyBadge}>👁 View only</div>
+        {user.role === 'admin' && vacant.length > 0 && (
+          <button className="btn btn-primary" onClick={() => onNavigate('rooms')}>Admit a patient</button>
         )}
       </div>
 
-      <div className={styles.statsGrid}>
-        <div className={styles.statCard}>
-          <div className={styles.statLabel}>Total rooms</div>
-          <div className={styles.statValue}>{rooms.length}</div>
-          <div className={styles.statSub}>{privateRooms.length} private · {cabins.length} cabins</div>
+      <div className={styles.counts}>
+        <div className={styles.count}>
+          <span className={styles.countNum}>{vacant.length}</span>
+          <span className={styles.countLabel}><i className="swatch swatch-vacant" />Free</span>
         </div>
-        <div className={`${styles.statCard} ${styles.statRed}`}>
-          <div className={styles.statLabel}>Occupied</div>
-          <div className={styles.statValue}>{occupied.length}</div>
-          <div className={styles.statSub}>{occupancyRate}% occupancy rate</div>
+        <div className={styles.count}>
+          <span className={styles.countNum}>{occupied.length}</span>
+          <span className={styles.countLabel}><i className="swatch swatch-occupied" />Occupied</span>
         </div>
-        <div className={`${styles.statCard} ${styles.statGreen}`}>
-          <div className={styles.statLabel}>Ready / vacant</div>
-          <div className={styles.statValue}>{vacant.length}</div>
-          <div className={styles.statSub}>Available now</div>
+        <div className={styles.count}>
+          <span className={styles.countNum}>{prep.length}</span>
+          <span className={styles.countLabel}><i className="swatch swatch-prep" />Cleaning</span>
         </div>
-        <div className={`${styles.statCard} ${styles.statAmber}`}>
-          <div className={styles.statLabel}>Preparing</div>
-          <div className={styles.statValue}>{prep.length}</div>
-          <div className={styles.statSub}>Checklist in progress</div>
-        </div>
+        {erTotal > 0 && (
+          <div className={`${styles.count} ${styles.erCount}`}>
+            <span className={styles.countNum}>{erFree}<span className={styles.of}>/{erTotal}</span></span>
+            <span className={styles.countLabel}>ER beds free</span>
+          </div>
+        )}
       </div>
 
-      <div className={styles.contentGrid}>
-        <div className={styles.section}>
-          <div className={styles.sectionHeader}>
-            <h2 className={styles.sectionTitle}>Room overview</h2>
-            <button className={styles.viewAll} onClick={() => onNavigate('rooms')}>View all →</button>
+      <div className={styles.grid}>
+        <section className={`panel ${styles.boardPanel}`}>
+          <div className={styles.panelHead}>
+            <h2 className="panel-title">Bed board</h2>
+            <button className="btn btn-text" onClick={() => onNavigate('rooms')}>Open rooms</button>
           </div>
-          <div className={styles.roomOverview}>
-            {rooms.map(room => {
-              const s = STATUS_CONFIG[room.status];
-              return (
-                <div
-                  key={room.id}
-                  className={styles.roomDot}
-                  style={{ background: s.bg, border: `1px solid ${s.border}` }}
-                  title={`${room.id} — ${room.patient || s.label}`}
-                >
-                  <div className={styles.roomDotId}>{room.id}</div>
-                  <div className={styles.roomDotStatus} style={{ background: s.dot }} />
-                </div>
-              );
-            })}
-          </div>
-          <div className={styles.legend}>
-            {Object.entries(STATUS_CONFIG).map(([key, val]) => (
-              <div key={key} className={styles.legendItem}>
-                <div className={styles.legendDot} style={{ background: val.dot }} />
-                <span>{val.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+          <BedBoard rooms={rooms} onOpenRoom={onOpenRoom} compact />
+        </section>
 
-        <div className={styles.section}>
-          <div className={styles.sectionHeader}>
-            <h2 className={styles.sectionTitle}>Recent activity</h2>
-          </div>
-          {recentActivity.length > 0 ? (
-            <div className={styles.activityList}>
-              {recentActivity.map((a, i) => (
-                <div key={i} className={styles.activityItem}>
-                  <div className={styles.activityRoom}>{a.roomId}</div>
-                  <div className={styles.activityInfo}>
-                    <div className={styles.activityName}>{a.patient}</div>
-                    <div className={styles.activityDates}>{a.from} → {a.to}</div>
-                  </div>
-                  {a.days && <div className={styles.activityDays}>{a.days}d</div>}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className={styles.empty}>No recent activity</p>
+        <div className={styles.side}>
+          {prep.length > 0 && (
+            <section className={`panel ${styles.list}`}>
+              <h2 className="panel-title">Being cleaned</h2>
+              <ul>
+                {prep.map(r => {
+                  const done = Object.values(r.checklist || {}).filter(Boolean).length;
+                  return (
+                    <li key={r.id}>
+                      <button className={styles.row} onClick={() => onOpenRoom(r.id)}>
+                        <span className={styles.rowRoom}>{shortName(r)}</span>
+                        <span className={styles.rowMain}>
+                          <span className={styles.rowBar}><span style={{ width: `${(done / CHECKLIST_ITEMS.length) * 100}%` }} /></span>
+                        </span>
+                        <span className={styles.rowEnd}>{done} of {CHECKLIST_ITEMS.length}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           )}
+
+          <section className={`panel ${styles.list}`}>
+            <h2 className="panel-title">In hospital now</h2>
+            {inHospital.length ? (
+              <ul>
+                {inHospital.map(r => (
+                  <li key={r.id}>
+                    <button className={styles.row} onClick={() => onOpenRoom(r.id)}>
+                      <span className={styles.rowRoom}>{shortName(r)}</span>
+                      <span className={styles.rowMain}>
+                        <span className={styles.rowName}>{r.patient}</span>
+                        <span className={styles.rowSub}>{r.procedure || 'No procedure recorded'}</span>
+                      </span>
+                      <span className={styles.rowEnd}>Day {stayDay(r) || 1}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={styles.empty}>No patients admitted.</p>
+            )}
+          </section>
+
+          <section className={`panel ${styles.list}`}>
+            <h2 className="panel-title">Recent discharges</h2>
+            {recent.length ? (
+              <ul>
+                {recent.map((h, i) => (
+                  <li key={i} className={styles.row} title={displayName(h.room)}>
+                    <span className={styles.rowRoom}>{shortName(h.room)}</span>
+                    <span className={styles.rowMain}>
+                      <span className={styles.rowName}>{h.patient}</span>
+                      <span className={styles.rowSub}>{h.procedure || 'No procedure recorded'}</span>
+                    </span>
+                    <span className={styles.rowEnd}>{formatShortDate(h.to)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={styles.empty}>Discharged patients will show here.</p>
+            )}
+          </section>
         </div>
       </div>
-
-      {prep.length > 0 && (
-        <div className={styles.prepAlert}>
-          <div className={styles.alertIcon}>⚠️</div>
-          <div className={styles.alertText}>
-            <strong>{prep.length} room{prep.length > 1 ? 's' : ''} pending preparation</strong>
-            <span> — {prep.map(r => r.id).join(', ')}</span>
-          </div>
-          {user.role === 'admin' && (
-            <button className={styles.alertBtn} onClick={() => onNavigate('rooms')}>
-              Manage →
-            </button>
-          )}
-        </div>
-      )}
     </div>
   );
 }

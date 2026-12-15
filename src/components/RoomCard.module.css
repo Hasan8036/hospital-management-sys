@@ -1,89 +1,57 @@
-.card {
-  background: var(--bg-card);
-  border: 1px solid var(--status-border);
-  border-radius: var(--radius-lg);
-  padding: 14px;
-  cursor: pointer;
-  transition: transform 0.15s, box-shadow 0.15s;
-  animation: fadeIn 0.2s ease;
-  position: relative;
-  overflow: hidden;
-}
-
-.card::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 3px;
-  background: var(--status-border);
-}
-
-.card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-}
-
-.header {
+.tile {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: space-between;
-  margin-bottom: 8px;
+  gap: 14px;
+  min-height: 118px;
+  padding: 12px 14px 13px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  text-align: left;
+  background: var(--free);
+  transition: transform .12s ease, box-shadow .12s ease;
+  min-width: 0;
 }
+.tile:hover { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(23, 40, 42, .10); }
 
-.roomId {
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--text-primary);
-  font-family: 'DM Mono', monospace;
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.number {
+  font-family: var(--font-num);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: .9;
+  letter-spacing: -0.01em;
 }
+.type { font-size: 13px; font-weight: 600; opacity: .8; padding-top: 2px; }
 
-.statusDot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-}
-
-.typeBadge {
-  display: inline-block;
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 20px;
-  margin-bottom: 8px;
-  letter-spacing: 0.02em;
-}
-
-.statusLabel {
-  font-size: 12px;
-  font-weight: 500;
+.body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.patient {
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.meta { font-size: 14px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.state { font-weight: 700; font-size: 15px; }
 
-.progress {
-  margin-top: 8px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
+/* Occupied: solid */
+.occupied { background: var(--occupied); border-color: var(--occupied); color: var(--occupied-ink); }
 
-.progressBar {
-  flex: 1;
-  height: 4px;
-  background: #fef3c7;
-  border-radius: 2px;
-  overflow: hidden;
-}
+/* Free: white with a green edge */
+.vacant { box-shadow: inset 0 0 0 1px var(--free-edge); border-color: var(--free-edge); }
+.vacant .state { color: var(--free-ink); }
 
-.progressFill {
-  height: 100%;
-  background: var(--amber);
-  border-radius: 2px;
-  transition: width 0.3s ease;
-}
+/* Cleaning: hatched */
+.prep { background: var(--hatch); border-color: var(--clean-edge); color: var(--clean-ink); }
 
-.admitDate {
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-top: 6px;
-}
+.progress { display: flex; align-items: center; gap: 8px; }
+.bar { flex: 1; height: 5px; background: rgba(122, 84, 16, .18); border-radius: 3px; overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--clean-ink); border-radius: 3px; }
+.progressText { font-family: var(--font-num); font-weight: 600; font-size: 14px; }
+
+.compact { min-height: 74px; gap: 6px; padding: 9px 11px 10px; }
+.compact .number { font-size: 26px; }
+.compact .patient { font-size: 14px; }
+.compact .state { font-size: 14px; }

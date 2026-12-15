@@ -1,5 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { ALL_PROCEDURES, displayName, shortName, formatDate, formatTime, floorLabel } from '../data';
 import styles from './HistoryView.module.css';
+
+function csvCell(v) {
+  const s = String(v ?? '');
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
 
 export default function HistoryView({ rooms }) {
   const [search, setSearch] = useState('');
@@ -7,158 +13,159 @@ export default function HistoryView({ rooms }) {
   const [filterProc, setFilterProc] = useState('all');
   const [selected, setSelected] = useState(null);
 
-  const allHistory = rooms
-    .flatMap(r => r.history.map(h => ({ ...h, roomId: r.id, roomType: r.type, ward: r.ward })))
-    .sort((a, b) => b.from.localeCompare(a.from));
+  const allHistory = useMemo(() => rooms
+    .flatMap(r => (r.history || []).map(h => ({ ...h, room: r })))
+    .sort((a, b) => (b.from || '').localeCompare(a.from || '')), [rooms]);
 
-  const procedures = ['all', ...new Set(allHistory.map(h => h.procedure).filter(Boolean))];
+  const procedures = [...new Set([...ALL_PROCEDURES, ...allHistory.map(h => h.procedure).filter(Boolean)])]
+    .filter(p => allHistory.some(h => h.procedure === p));
 
+  const q = search.trim().toLowerCase();
   const filtered = allHistory.filter(h => {
-    const q = search.toLowerCase();
     const matchSearch = !q
-      || h.patient.toLowerCase().includes(q)
+      || (h.patient || '').toLowerCase().includes(q)
       || (h.mrNumber || '').toLowerCase().includes(q)
-      || (h.contactNumber || '').includes(q);
-    const matchRoom = filterRoom === 'all' || h.roomId === filterRoom;
-    const matchProc = filterProc === 'all' || h.procedure === filterProc;
+      || (h.contactNumber || '').replace(/\s|-/g, '').includes(q.replace(/\s|-/g, ''));
+    const matchRoom = filterRoom === 'all' || h.room.id === filterRoom;
+    const matchProc = filterProc === 'all'
+      || (filterProc === 'none' ? !h.procedure : h.procedure === filterProc);
     return matchSearch && matchRoom && matchProc;
   });
 
-  const totalStays = allHistory.length;
-  const avgDays = allHistory.length
-    ? Math.round(allHistory.reduce((s, h) => s + (h.days || 0), 0) / allHistory.length)
-    : 0;
+  const isFiltered = q || filterRoom !== 'all' || filterProc !== 'all';
+
+  function downloadCSV() {
+    const head = ['Room', 'Patient', 'MR number', 'Contact', 'Admitted', 'Admit time', 'Discharged', 'Discharge time', 'Days', 'Procedure', 'Moved'];
+    const rows = filtered.map(h => [
+      h.room.id, h.patient, h.mrNumber, h.contactNumber, h.from, h.admitTime, h.to, h.dischargeTime, h.days, h.procedure,
+      (h.transfers || []).map(t => `${t.from} to ${t.to}`).join('; '),
+    ]);
+    const csv = [head, ...rows].map(r => r.map(csvCell).join(',')).join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `patient-records-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   if (selected) {
+    const h = selected;
     return (
-      <div className={styles.page}>
-        <button className={styles.backBtn} onClick={() => setSelected(null)}>← Back to history</button>
-        <div className={styles.detailCard}>
-          <div className={styles.detailHeader}>
+      <div className="page">
+        <button className={styles.back} onClick={() => setSelected(null)}>Back to records</button>
+        <div className={`panel ${styles.detail}`}>
+          <div className={styles.detailHead}>
             <div>
-              <div className={styles.detailName}>{selected.patient}</div>
-              {selected.mrNumber && <div className={styles.detailMr}>MR# {selected.mrNumber}</div>}
+              <h1 className={styles.detailName}>{h.patient}</h1>
+              {h.mrNumber && <div className={styles.detailMr}>MR number {h.mrNumber}</div>}
             </div>
-            <div className={styles.roomTag}>{selected.roomId} · {selected.roomType}</div>
-          </div>
-          <div className={styles.detailGrid}>
-            <div className={styles.detailItem}>
-              <span className={styles.detailLabel}>Contact number</span>
-              <span className={styles.detailValue}>{selected.contactNumber || '—'}</span>
-            </div>
-            <div className={styles.detailItem}>
-              <span className={styles.detailLabel}>Ward</span>
-              <span className={styles.detailValue}>{selected.ward}</span>
-            </div>
-            <div className={styles.detailItem}>
-              <span className={styles.detailLabel}>Date of admission</span>
-              <span className={styles.detailValue}>{selected.from}</span>
-            </div>
-            <div className={styles.detailItem}>
-              <span className={styles.detailLabel}>Time of admission</span>
-              <span className={styles.detailValue}>{selected.admitTime || '—'}</span>
-            </div>
-            <div className={styles.detailItem}>
-              <span className={styles.detailLabel}>Date of discharge</span>
-              <span className={styles.detailValue}>{selected.to}</span>
-            </div>
-            <div className={styles.detailItem}>
-              <span className={styles.detailLabel}>Time of discharge</span>
-              <span className={styles.detailValue}>{selected.dischargeTime || '—'}</span>
-            </div>
-            <div className={styles.detailItem}>
-              <span className={styles.detailLabel}>Duration</span>
-              <span className={styles.detailValue}>{selected.days !== undefined ? `${selected.days} day${selected.days !== 1 ? 's' : ''}` : '—'}</span>
-            </div>
-            <div className={styles.detailItem}>
-              <span className={styles.detailLabel}>Procedure</span>
-              <span className={styles.detailValue}>
-                {selected.procedure
-                  ? <span className={styles.procBadge}>{selected.procedure}</span>
-                  : '—'}
-              </span>
+            <div className={styles.detailRoom}>
+              <span className="num">{shortName(h.room)}</span>
+              <span>{displayName(h.room)}, {floorLabel(h.room.floor)}</span>
             </div>
           </div>
+          <dl className={styles.detailGrid}>
+            <div><dt>Procedure</dt><dd>{h.procedure ? <span className="tag tag-proc">{h.procedure}</span> : 'Not recorded'}</dd></div>
+            <div><dt>Length of stay</dt><dd>{h.days !== undefined ? `${h.days} day${h.days === 1 ? '' : 's'}` : 'Not recorded'}</dd></div>
+            <div><dt>Admitted</dt><dd>{formatDate(h.from)}{h.admitTime ? `, ${formatTime(h.admitTime)}` : ''}</dd></div>
+            <div><dt>Discharged</dt><dd>{formatDate(h.to)}{h.dischargeTime ? `, ${formatTime(h.dischargeTime)}` : ''}</dd></div>
+            <div><dt>Contact</dt><dd>{h.contactNumber || 'Not recorded'}</dd></div>
+            <div><dt>Room type</dt><dd>{h.room.type}</dd></div>
+            {h.transfers?.length > 0 && (
+              <div className={styles.wide}>
+                <dt>Moved</dt>
+                <dd>{h.transfers.map(t => `${t.from} to ${t.to} on ${formatDate(t.date)}`).join('; ')}</dd>
+              </div>
+            )}
+          </dl>
         </div>
       </div>
     );
   }
 
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>
+    <div className="page">
+      <div className="page-head">
         <div>
-          <h1 className={styles.title}>Patient History</h1>
-          <p className={styles.subtitle}>{totalStays} total stays · click any row for full details</p>
+          <h1 className="page-title">Patient records</h1>
+          <p className="page-sub">
+            {allHistory.length} discharged {allHistory.length === 1 ? 'stay' : 'stays'}. Patients still admitted are on the Rooms page.
+          </p>
         </div>
-      </div>
-
-      <div className={styles.statsRow}>
-        <div className={styles.stat}>
-          <span className={styles.statVal}>{totalStays}</span>
-          <span className={styles.statLabel}>Total stays</span>
-        </div>
-        <div className={styles.stat}>
-          <span className={styles.statVal}>{avgDays}d</span>
-          <span className={styles.statLabel}>Avg. stay</span>
-        </div>
-        <div className={styles.stat}>
-          <span className={styles.statVal}>{rooms.length}</span>
-          <span className={styles.statLabel}>Rooms tracked</span>
-        </div>
+        <button className="btn btn-quiet" onClick={downloadCSV} disabled={!filtered.length}>
+          Download CSV
+        </button>
       </div>
 
       <div className={styles.filters}>
         <input
-          type="text"
-          placeholder="Search by name, MR#, or contact..."
+          type="search"
+          className={`input ${styles.search}`}
+          placeholder="Search name, MR number or phone"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          className={styles.search}
+          aria-label="Search records"
         />
-        <select value={filterRoom} onChange={e => setFilterRoom(e.target.value)}>
+        <select className="select" value={filterRoom} onChange={e => setFilterRoom(e.target.value)} aria-label="Room">
           <option value="all">All rooms</option>
-          {rooms.map(r => <option key={r.id} value={r.id}>{r.id} ({r.type})</option>)}
+          {rooms.map(r => <option key={r.id} value={r.id}>{displayName(r)}</option>)}
         </select>
-        <select value={filterProc} onChange={e => setFilterProc(e.target.value)}>
-          {procedures.map(p => <option key={p} value={p}>{p === 'all' ? 'All procedures' : p}</option>)}
+        <select className="select" value={filterProc} onChange={e => setFilterProc(e.target.value)} aria-label="Procedure">
+          <option value="all">All procedures</option>
+          {procedures.map(p => <option key={p} value={p}>{p}</option>)}
+          {allHistory.some(h => !h.procedure) && <option value="none">No procedure recorded</option>}
         </select>
       </div>
 
+      {isFiltered && (
+        <p className={styles.resultCount}>
+          {filtered.length} of {allHistory.length} shown
+          <button className="btn btn-text" onClick={() => { setSearch(''); setFilterRoom('all'); setFilterProc('all'); }}>Clear filters</button>
+        </p>
+      )}
+
       {filtered.length > 0 ? (
-        <div className={styles.table}>
-          <div className={styles.tableHead}>
-            <div>Room</div>
-            <div>Patient</div>
-            <div>MR#</div>
-            <div>Admitted</div>
-            <div>Discharged</div>
-            <div>Procedure</div>
-            <div>Days</div>
-          </div>
-          {filtered.map((h, i) => (
-            <div key={i} className={styles.tableRow} onClick={() => setSelected(h)}>
-              <div className={styles.roomCell}>{h.roomId}</div>
-              <div className={styles.nameCell}>{h.patient}</div>
-              <div className={styles.monoCell}>{h.mrNumber || '—'}</div>
-              <div className={styles.dateCell}>
-                <div>{h.from}</div>
-                {h.admitTime && <div className={styles.timeLabel}>{h.admitTime}</div>}
-              </div>
-              <div className={styles.dateCell}>
-                <div>{h.to}</div>
-                {h.dischargeTime && <div className={styles.timeLabel}>{h.dischargeTime}</div>}
-              </div>
-              <div>{h.procedure ? <span className={styles.procBadge}>{h.procedure}</span> : <span className={styles.noneText}>—</span>}</div>
-              <div className={styles.daysCell}>{h.days !== undefined ? `${h.days}d` : '—'}</div>
-            </div>
-          ))}
+        <div className={`panel ${styles.tableWrap}`}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Room</th>
+                <th>Patient</th>
+                <th>Procedure</th>
+                <th>Admitted</th>
+                <th>Discharged</th>
+                <th className={styles.right}>Days</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((h, i) => (
+                <tr key={i} onClick={() => setSelected(h)} tabIndex={0} onKeyDown={e => e.key === 'Enter' && setSelected(h)}>
+                  <td className={styles.roomCell}>{shortName(h.room)}</td>
+                  <td>
+                    <div className={styles.name}>{h.patient}</div>
+                    {h.mrNumber && <div className={styles.sub}>{h.mrNumber}</div>}
+                  </td>
+                  <td>{h.procedure ? <span className="tag tag-proc">{h.procedure}</span> : <span className={styles.sub}>Not recorded</span>}</td>
+                  <td>
+                    <div>{formatDate(h.from)}</div>
+                    {h.admitTime && <div className={styles.sub}>{formatTime(h.admitTime)}</div>}
+                  </td>
+                  <td>
+                    <div>{formatDate(h.to)}</div>
+                    {h.dischargeTime && <div className={styles.sub}>{formatTime(h.dischargeTime)}</div>}
+                  </td>
+                  <td className={`${styles.right} num`}>{h.days ?? ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : (
         <div className={styles.empty}>
-          {search || filterRoom !== 'all' || filterProc !== 'all'
-            ? 'No records match your search.'
-            : 'No history recorded yet.'}
+          {isFiltered
+            ? 'No records match. Try a shorter search or clear the filters.'
+            : 'No discharges yet. When a patient is discharged, their stay is saved here.'}
         </div>
       )}
     </div>

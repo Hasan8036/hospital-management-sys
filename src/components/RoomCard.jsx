@@ -1,46 +1,62 @@
-import { STATUS_CONFIG, TYPE_CONFIG, CHECKLIST_ITEMS } from '../data';
+import { CHECKLIST_ITEMS, shortName, daysBetween, todayISO } from '../data';
 import styles from './RoomCard.module.css';
 
-export default function RoomCard({ room, onClick }) {
-  const status = STATUS_CONFIG[room.status];
-  const typeConfig = TYPE_CONFIG[room.type];
-  const done = Object.values(room.checklist).filter(Boolean).length;
+export function stayDay(room) {
+  if (!room.admitDate) return null;
+  return daysBetween(room.admitDate, todayISO()) + 1;
+}
+
+export default function RoomCard({ room, onClick, compact = false }) {
+  const done = Object.values(room.checklist || {}).filter(Boolean).length;
   const total = CHECKLIST_ITEMS.length;
-  const pct = Math.round((done / total) * 100);
+  const day = stayDay(room);
+  const isER = room.ward === 'Emergency';
+
+  let label;
+  if (room.status === 'occupied') label = `${room.patient}, occupied`;
+  else if (room.status === 'prep') label = `being cleaned, ${done} of ${total} done`;
+  else label = 'free';
 
   return (
-    <div
-      className={`${styles.card} ${styles[room.status]}`}
+    <button
+      type="button"
+      className={`${styles.tile} ${styles[room.status]} ${compact ? styles.compact : ''}`}
       onClick={onClick}
-      style={{ '--status-border': status.border, '--status-bg': status.bg }}
+      aria-label={`${isER ? 'Emergency ' : ''}${shortName(room)}, ${room.type}, ${label}`}
     >
-      <div className={styles.header}>
-        <div className={styles.roomId}>{room.id}</div>
-        <div className={styles.statusDot} style={{ background: status.dot }} />
-      </div>
+      <span className={styles.top}>
+        <span className={styles.number}>{shortName(room)}</span>
+        {!compact && <span className={styles.type}>{isER ? 'ER' : room.type}</span>}
+      </span>
 
-      <div className={styles.typeBadge} style={{ background: typeConfig.bg, color: typeConfig.color }}>
-        {room.type}
-      </div>
+      {room.status === 'occupied' && (
+        <span className={styles.body}>
+          <span className={styles.patient}>{room.patient}</span>
+          {!compact && (
+            <span className={styles.meta}>
+              {[room.procedure, day ? `Day ${day}` : null].filter(Boolean).join(', ')}
+            </span>
+          )}
+        </span>
+      )}
 
-      <div className={styles.statusLabel} style={{ color: status.color }}>
-        {room.status === 'occupied' && room.patient
-          ? room.patient
-          : status.label}
-      </div>
+      {room.status === 'vacant' && (
+        <span className={styles.body}>
+          <span className={styles.state}>Free</span>
+        </span>
+      )}
 
       {room.status === 'prep' && (
-        <div className={styles.progress}>
-          <div className={styles.progressBar}>
-            <div className={styles.progressFill} style={{ width: `${pct}%` }} />
-          </div>
-          <span className={styles.progressText}>{done}/{total}</span>
-        </div>
+        <span className={styles.body}>
+          <span className={styles.state}>Cleaning</span>
+          {!compact && (
+            <span className={styles.progress}>
+              <span className={styles.bar}><span style={{ width: `${(done / total) * 100}%` }} /></span>
+              <span className={styles.progressText}>{done}/{total}</span>
+            </span>
+          )}
+        </span>
       )}
-
-      {room.status === 'occupied' && room.admitDate && (
-        <div className={styles.admitDate}>Since {room.admitDate}</div>
-      )}
-    </div>
+    </button>
   );
 }
