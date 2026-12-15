@@ -13,7 +13,7 @@ export const CHECKLIST_ITEMS = [
 
 // Procedures offered when admitting to a room / cabin vs. an emergency bed.
 export const ROOM_PROCEDURES = ['SVD', 'LSCS', 'DNC', 'HTX', 'Laparotomy', 'T.O.P'];
-export const ER_PROCEDURES = ['McDonald stitch', 'Cervical stitch', 'SPD', 'Termination', 'T.O.P'];
+export const ER_PROCEDURES = ['McDonald stitch', 'Cervical stitch', 'SVD', 'Termination', 'T.O.P'];
 
 export function proceduresFor(room) {
   return room?.ward === 'Emergency' ? ER_PROCEDURES : ROOM_PROCEDURES;
