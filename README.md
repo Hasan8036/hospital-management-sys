@@ -38,10 +38,10 @@ Open http://localhost:5173
 
 ## Procedures
 
-| Where          | Procedures                                          |
-|----------------|-----------------------------------------------------|
-| Rooms, cabins  | SVD, LSCS, DNC, HTX                                 |
-| Emergency beds | Laparotomy, T.O.P, McDonald stitch, Cervical stitch |
+| Where          | Procedures                             |
+|----------------|----------------------------------------|
+| Rooms, cabins  | SVD, LSCS, DNC, HTX, Laparotomy, T.O.P |
+| Emergency beds | McDonald stitch, Cervical stitch       |
 
 Edit `ROOM_PROCEDURES` and `ER_PROCEDURES` in `src/data.js` to change them.
 
