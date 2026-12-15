@@ -13,14 +13,14 @@ export const CHECKLIST_ITEMS = [
 
 // Procedures offered when admitting to a room / cabin vs. an emergency bed.
 export const ROOM_PROCEDURES = ['SVD', 'LSCS', 'DNC', 'HTX', 'Laparotomy', 'T.O.P'];
-export const ER_PROCEDURES = ['McDonald stitch', 'Cervical stitch'];
+export const ER_PROCEDURES = ['McDonald stitch', 'Cervical stitch', 'SPD', 'Termination', 'T.O.P'];
 
 export function proceduresFor(room) {
   return room?.ward === 'Emergency' ? ER_PROCEDURES : ROOM_PROCEDURES;
 }
 
 // Every procedure the app knows about (used for filters and analytics).
-export const ALL_PROCEDURES = [...ROOM_PROCEDURES, ...ER_PROCEDURES];
+export const ALL_PROCEDURES = [...new Set([...ROOM_PROCEDURES, ...ER_PROCEDURES])];
 
 export function freshChecklist() {
   const obj = {};
